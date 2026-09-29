@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Renomeador de Notas Fiscais — NFS-e</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Arial, sans-serif; background: #f4f7fb; color: #13263b; }
+    header { background: linear-gradient(100deg, #114777, #176aa8); color: white; padding: 24px max(24px, calc((100% - 1080px) / 2)); }
+    h1 { font-size: 20px; margin: 0 0 6px; } header p { margin: 0; font-size: 14px; opacity: .96; }
+    main { max-width: 860px; margin: 28px auto; padding: 0 20px; }
+    .card { background: white; border: 1px solid #d6e0ea; border-radius: 10px; padding: 22px; box-shadow: 0 2px 5px #163d5b12; }
+    #area { min-height: 190px; border: 2px dashed #1873bd; border-radius: 8px; display: grid; place-content: center; text-align: center; cursor: pointer; color: #075b9e; }
+    #area.arrastando { background: #eaf5ff; border-color: #0b5591; } #icone { font-size: 45px; line-height: 1; }
+    #area strong { display: block; margin-top: 14px; font-size: 17px; } #area span { display: block; color: #45647d; font-size: 13px; margin-top: 7px; }
+    input { display: none; } #aviso { text-align: center; color: #66829a; font-size: 13px; margin: 18px 0; }
+    #resultado { display: none; margin-top: 20px; } #resumo { font-weight: bold; margin: 0 0 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; } th { background: #eaf0f6; text-align: left; } th, td { padding: 10px 8px; border-bottom: 1px solid #d5dfe8; vertical-align: top; overflow-wrap: anywhere; }
+    .ok { color: #13833a; font-weight: bold; } .erro { color: #c52828; font-weight: bold; }
+    button { border: 0; border-radius: 7px; padding: 11px 18px; font-weight: bold; color: white; cursor: pointer; margin-top: 18px; background: #16893b; }
+    button:disabled { background: #8da1b1; cursor: wait; } #erro { color: #c52828; text-align: center; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <header><h1>Renomeador de Notas Fiscais — NFS-e</h1><p>Selecione os PDFs; o sistema renomeia por Nº da NF + Nome do Tomador + Valor e gera um ZIP.</p></header>
+  <main>
+    <section class="card">
+      <label id="area" for="arquivos"><div id="icone">⇩</div><strong>Clique aqui para selecionar os PDFs</strong><span>ou arraste e solte os arquivos nesta área (vários de uma vez)</span></label>
+      <input id="arquivos" type="file" accept="application/pdf,.pdf" multiple>
+    </section>
+    <p id="aviso">Processamento 100% local no seu computador — nenhum arquivo é enviado para a internet.</p>
+    <p id="erro"></p>
+    <section class="card" id="resultado"><p id="resumo"></p><table><thead><tr><th>#</th><th>Arquivo original</th><th>Status</th><th>Novo nome</th></tr></thead><tbody></tbody></table><a id="baixar"><button>Baixar ZIP</button></a></section>
+  </main>
+  <script>
+    const area = document.querySelector('#area'), entrada = document.querySelector('#arquivos'), resultado = document.querySelector('#resultado'), tabela = document.querySelector('tbody'), resumo = document.querySelector('#resumo'), erro = document.querySelector('#erro');
+    entrada.addEventListener('change', () => processar(entrada.files));
+    ['dragenter', 'dragover'].forEach(evento => area.addEventListener(evento, e => { e.preventDefault(); area.classList.add('arrastando'); }));
+    ['dragleave', 'drop'].forEach(evento => area.addEventListener(evento, e => { e.preventDefault(); area.classList.remove('arrastando'); }));
+    area.addEventListener('drop', e => processar(e.dataTransfer.files));
+    async function processar(arquivos) {
+      if (!arquivos.length) return;
+      erro.textContent = ''; resultado.style.display = 'none';
+      const dados = new FormData(); [...arquivos].forEach(arquivo => dados.append('pdfs', arquivo));
+      area.style.pointerEvents = 'none'; area.querySelector('strong').textContent = 'Processando PDFs...';
+      try {
+        const resposta = await fetch('/processar', { method: 'POST', body: dados });
+        const dadosResposta = await resposta.json();
+        if (!resposta.ok && !dadosResposta.resultados) throw new Error(dadosResposta.erro || 'Não foi possível processar os arquivos.');
+        tabela.innerHTML = '';
+        dadosResposta.resultados.forEach((item, indice) => {
+          const classe = item.status === 'OK' ? 'ok' : 'erro';
+          tabela.insertAdjacentHTML('beforeend', `<tr><td>${indice + 1}</td><td>${escapar(item.original)}</td><td class="${classe}">${escapar(item.status)}</td><td>${escapar(item.novo)}</td></tr>`);
+        });
+        const quantidade = dadosResposta.resultados.filter(item => item.status === 'OK').length;
+        resumo.textContent = `${quantidade} de ${dadosResposta.resultados.length} arquivo(s) preparado(s) com sucesso.`;
+        document.querySelector('#baixar').href = dadosResposta.download || '#';
+        document.querySelector('#baixar').style.display = dadosResposta.download ? '' : 'none';
+        resultado.style.display = 'block';
+      } catch (e) { erro.textContent = e.message; }
+      finally { area.style.pointerEvents = ''; area.querySelector('strong').textContent = 'Clique aqui para selecionar os PDFs'; entrada.value = ''; }
+    }
+    function escapar(valor) { const div = document.createElement('div'); div.textContent = valor; return div.innerHTML; }
+  </script>
+</body>
+</html>
