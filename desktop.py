@@ -1,3 +1,4 @@
+
 import sys
 import re
 import shutil
@@ -6,16 +7,22 @@ from pathlib import Path
 import pymupdf
 
 from PySide6.QtWidgets import QApplication, QFileDialog
+from PySide6.QtGui import QIcon, QColor
 from PySide6.QtUiTools import QUiLoader
 from PySide6.QtCore import QFile, QEvent, QObject, Qt, QTimer
-from PySide6.QtGui import QColor
 
 
 # ============================================================
-# CONFIGURAÇÃO
+# CONFIGURAÇÃO DOS ARQUIVOS
 # ============================================================
 
-PASTA_APP = Path(__file__).parent
+if getattr(sys, "frozen", False):
+    PASTA_APP = Path(sys._MEIPASS)
+else:
+    PASTA_APP = Path(__file__).resolve().parent
+
+CAMINHO_ICONE = PASTA_APP / "veraz.ico"
+CAMINHO_UI = PASTA_APP / "main_window.ui"
 
 
 # ============================================================
@@ -24,33 +31,32 @@ PASTA_APP = Path(__file__).parent
 
 app = QApplication(sys.argv)
 
+if CAMINHO_ICONE.exists():
+    app.setWindowIcon(QIcon(str(CAMINHO_ICONE)))
+
 
 # ============================================================
 # CARREGAR INTERFACE
 # ============================================================
 
-arquivo_ui = QFile(
-    str(PASTA_APP / "main_window.ui")
-)
+arquivo_ui = QFile(str(CAMINHO_UI))
 
-arquivo_ui.open(QFile.ReadOnly)
-
-loader = QUiLoader()
-
-janela = loader.load(arquivo_ui)
-
-arquivo_ui.close()
-
-
-if janela is None:
-
-    print("Erro ao carregar main_window.ui")
-
+if not arquivo_ui.open(QFile.OpenModeFlag.ReadOnly):
+    print(f"Não foi possível abrir a interface: {CAMINHO_UI}")
     sys.exit(1)
 
+loader = QUiLoader()
+janela = loader.load(arquivo_ui)
+arquivo_ui.close()
 
-# Mantém a janela em tamanho fixo
+if janela is None:
+    print("Erro ao carregar main_window.ui")
+    sys.exit(1)
+
 janela.setFixedSize(750, 670)
+
+if CAMINHO_ICONE.exists():
+    janela.setWindowIcon(QIcon(str(CAMINHO_ICONE)))
 
 
 # ============================================================
@@ -58,7 +64,6 @@ janela.setFixedSize(750, 670)
 # ============================================================
 
 arquivos_selecionados = []
-
 pasta_destino = ""
 
 
@@ -67,29 +72,13 @@ pasta_destino = ""
 # ============================================================
 
 def renumerar_lista():
-
-    for indice in range(
-        janela.lstArquivos.count()
-    ):
-
-        item = janela.lstArquivos.item(
-            indice
-        )
-
-        # Nome atual
+    for indice in range(janela.lstArquivos.count()):
+        item = janela.lstArquivos.item(indice)
         nome = item.text()
 
-        # Remove uma numeração anterior, caso exista
-        nome = re.sub(
-            r"^\d+\.\s",
-            "",
-            nome
-        )
+        nome = re.sub(r"^\d+\.\s*", "", nome)
 
-        # Coloca a nova numeração
-        item.setText(
-            f"{indice + 1}. {nome}"
-        )
+        item.setText(f"{indice + 1}. {nome}")
 
 
 # ============================================================
@@ -97,51 +86,27 @@ def renumerar_lista():
 # ============================================================
 
 def atualizar_contador():
-
     quantidade_selecionados = len(
         janela.lstArquivos.selectedItems()
     )
-
-    quantidade_total = len(
-        arquivos_selecionados
-    )
-
-    # --------------------------------------------------------
-    # NENHUM PDF SELECIONADO
-    # --------------------------------------------------------
+    quantidade_total = len(arquivos_selecionados)
 
     if quantidade_selecionados == 0:
-
         if quantidade_total == 0:
-
-            janela.lblInstrucao.setText(
-                "Nenhum PDF na lista."
-            )
-
+            janela.lblInstrucao.setText("Nenhum PDF na lista.")
         else:
-
             janela.lblInstrucao.setText(
                 f"{quantidade_total} PDF(s) na lista."
             )
 
-        janela.btnLimpar.setText(
-            "Limpar tudo"
-        )
-
-    # --------------------------------------------------------
-    # EXISTEM PDFs SELECIONADOS
-    # --------------------------------------------------------
+        janela.btnLimpar.setText("Limpar tudo")
 
     else:
-
         janela.lblInstrucao.setText(
             f"{quantidade_selecionados} PDF(s) selecionado(s) "
             f"de {quantidade_total}."
         )
-
-        janela.btnLimpar.setText(
-            "Remover selecionados"
-        )
+        janela.btnLimpar.setText("Remover selecionados")
 
 
 # ============================================================
@@ -149,9 +114,6 @@ def atualizar_contador():
 # ============================================================
 
 def selecionar_pdfs():
-
-    global arquivos_selecionados
-
     novos_arquivos, _ = QFileDialog.getOpenFileNames(
         janela,
         "Selecionar PDFs",
@@ -159,54 +121,22 @@ def selecionar_pdfs():
         "Arquivos PDF (*.pdf)"
     )
 
-    # Usuário cancelou
     if not novos_arquivos:
-
         return
 
-    # Guarda os arquivos que já estão na lista
-    arquivos_existentes = set(
-        arquivos_selecionados
-    )
-
-    # --------------------------------------------------------
-    # ADICIONAR NOVOS PDFs
-    # --------------------------------------------------------
+    arquivos_existentes = set(arquivos_selecionados)
 
     for arquivo in novos_arquivos:
-
-        # Evita adicionar o mesmo PDF duas vezes
         if arquivo in arquivos_existentes:
-
             continue
 
-        # Adiciona na lista Python
-        arquivos_selecionados.append(
-            arquivo
-        )
+        arquivos_selecionados.append(arquivo)
+        arquivos_existentes.add(arquivo)
 
-        # Guarda como existente
-        arquivos_existentes.add(
-            arquivo
-        )
-
-        # Adiciona visualmente no QListWidget
         nome_arquivo = Path(arquivo).name
-
-        janela.lstArquivos.addItem(
-            nome_arquivo
-        )
-
-    # --------------------------------------------------------
-    # RENUMERAR
-    # --------------------------------------------------------
+        janela.lstArquivos.addItem(nome_arquivo)
 
     renumerar_lista()
-
-    # --------------------------------------------------------
-    # ATUALIZAR CONTADOR
-    # --------------------------------------------------------
-
     atualizar_contador()
 
 
@@ -215,79 +145,24 @@ def selecionar_pdfs():
 # ============================================================
 
 def limpar_selecao():
+    itens_selecionados = janela.lstArquivos.selectedItems()
 
-    global arquivos_selecionados
-
-    # Pega os itens atualmente selecionados
-    itens_selecionados = (
-        janela.lstArquivos.selectedItems()
-    )
-
-    # ========================================================
-    # NENHUM PDF SELECIONADO
-    # ========================================================
-
-    # Se não houver seleção,
-    # limpa todos os PDFs.
     if not itens_selecionados:
-
         arquivos_selecionados.clear()
-
         janela.lstArquivos.clear()
-
-        janela.lblInstrucao.setText(
-            "Nenhum PDF na lista."
-        )
-
-        janela.btnLimpar.setText(
-            "Limpar tudo"
-        )
-
+        atualizar_contador()
         return
 
-    # ========================================================
-    # EXISTEM PDFs SELECIONADOS
-    # ========================================================
-
-    linhas = []
-
-    for item in itens_selecionados:
-
-        linha = janela.lstArquivos.row(
-            item
-        )
-
-        linhas.append(
-            linha
-        )
-
-    # Remove de trás para frente
-    linhas.sort(
+    linhas = sorted(
+        [janela.lstArquivos.row(item) for item in itens_selecionados],
         reverse=True
     )
 
     for linha in linhas:
-
-        # Remove da interface
-        janela.lstArquivos.takeItem(
-            linha
-        )
-
-        # Remove da lista Python
-        arquivos_selecionados.pop(
-            linha
-        )
-
-    # --------------------------------------------------------
-    # RENUMERAR PDFs RESTANTES
-    # --------------------------------------------------------
+        janela.lstArquivos.takeItem(linha)
+        arquivos_selecionados.pop(linha)
 
     renumerar_lista()
-
-    # --------------------------------------------------------
-    # ATUALIZAR CONTADOR
-    # --------------------------------------------------------
-
     atualizar_contador()
 
 
@@ -297,110 +172,31 @@ def limpar_selecao():
 
 class FiltroClique(QObject):
 
-    def eventFilter(
-        self,
-        objeto,
-        evento
-    ):
+    def eventFilter(self, objeto, evento):
+        if evento.type() != QEvent.Type.MouseButtonPress:
+            return False
 
-        # Verifica se foi clique do mouse
-        if evento.type() == QEvent.MouseButtonPress:
+        if evento.button() != Qt.MouseButton.LeftButton:
+            return False
 
-            # Verifica se foi botão esquerdo
-            if evento.button() == Qt.LeftButton:
+        posicao_global = evento.globalPosition().toPoint()
 
-                # Posição do clique na tela
-                posicao_global = (
-                    evento.globalPosition().toPoint()
-                )
+        widgets_que_preservam_selecao = [
+            janela.lstArquivos,
+            janela.btnLimpar,
+            janela.btnSelecionar,
+            janela.btnProcessar,
+            janela.btnEscolherPasta,
+        ]
 
-                # ====================================================
-                # VERIFICA SE CLICOU DENTRO DA LISTA
-                # ====================================================
+        for widget in widgets_que_preservam_selecao:
+            posicao_widget = widget.mapFromGlobal(posicao_global)
 
-                posicao_lista = (
-                    janela.lstArquivos.mapFromGlobal(
-                        posicao_global
-                    )
-                )
+            if widget.rect().contains(posicao_widget):
+                return False
 
-                if janela.lstArquivos.rect().contains(
-                    posicao_lista
-                ):
-
-                    return False
-
-                # ====================================================
-                # BOTÃO LIMPAR
-                # ====================================================
-
-                posicao_limpar = (
-                    janela.btnLimpar.mapFromGlobal(
-                        posicao_global
-                    )
-                )
-
-                if janela.btnLimpar.rect().contains(
-                    posicao_limpar
-                ):
-
-                    return False
-
-                # ====================================================
-                # BOTÃO SELECIONAR
-                # ====================================================
-
-                posicao_selecionar = (
-                    janela.btnSelecionar.mapFromGlobal(
-                        posicao_global
-                    )
-                )
-
-                if janela.btnSelecionar.rect().contains(
-                    posicao_selecionar
-                ):
-
-                    return False
-
-                # ====================================================
-                # BOTÃO PROCESSAR
-                # ====================================================
-
-                posicao_processar = (
-                    janela.btnProcessar.mapFromGlobal(
-                        posicao_global
-                    )
-                )
-
-                if janela.btnProcessar.rect().contains(
-                    posicao_processar
-                ):
-
-                    return False
-
-                # ====================================================
-                # BOTÃO ESCOLHER PASTA
-                # ====================================================
-
-                posicao_pasta = (
-                    janela.btnEscolherPasta.mapFromGlobal(
-                        posicao_global
-                    )
-                )
-
-                if janela.btnEscolherPasta.rect().contains(
-                    posicao_pasta
-                ):
-
-                    return False
-
-                # ====================================================
-                # CLICOU FORA
-                # ====================================================
-
-                janela.lstArquivos.clearSelection()
-
-                atualizar_contador()
+        janela.lstArquivos.clearSelection()
+        atualizar_contador()
 
         return False
 
@@ -410,7 +206,6 @@ class FiltroClique(QObject):
 # ============================================================
 
 def escolher_pasta():
-
     global pasta_destino
 
     pasta = QFileDialog.getExistingDirectory(
@@ -419,12 +214,8 @@ def escolher_pasta():
     )
 
     if pasta:
-
         pasta_destino = pasta
-
-        janela.txtPastaDestino.setText(
-            pasta
-        )
+        janela.txtPastaDestino.setText(pasta)
 
 
 # ============================================================
@@ -432,91 +223,57 @@ def escolher_pasta():
 # ============================================================
 
 def extrair_dados(caminho_pdf):
-
-    documento = pymupdf.open(
-        caminho_pdf
-    )
-
-    texto = ""
+    documento = pymupdf.open(str(caminho_pdf))
 
     try:
-
-        for pagina in documento:
-
-            texto += pagina.get_text()
-
+        texto = "\n".join(
+            pagina.get_text()
+            for pagina in documento
+        )
     finally:
-
         documento.close()
 
-    # --------------------------------------------------------
-    # NÚMERO DA NOTA
-    # --------------------------------------------------------
-
     numero = re.search(
-        r"Número da Nota Fiscal\s+(\d+)",
+        r"Número da Nota Fiscal\s*:?\s*(\d+)",
         texto,
         re.IGNORECASE
     )
-
-    # --------------------------------------------------------
-    # RAZÃO SOCIAL
-    # --------------------------------------------------------
 
     tomador = re.search(
-        r"Razão Social\s*:\s*(.+)",
+        r"Razão Social\s*\*?\s*:\s*(.+)",
         texto,
         re.IGNORECASE
     )
-
-    # --------------------------------------------------------
-    # VALOR TOTAL DOS SERVIÇOS
-    # --------------------------------------------------------
 
     valor = re.search(
         r"Vl\.\s*Total dos Serviços.*?"
-        r"(R\$\s*[\d.]+,\d+)",
+        r"(R\$\s*[\d.]+,\d{2})",
         texto,
         re.IGNORECASE | re.DOTALL
     )
 
-    # --------------------------------------------------------
-    # VERIFICA SE ENCONTROU TUDO
-    # --------------------------------------------------------
-
     if not numero:
-
         raise ValueError(
             "Número da Nota Fiscal não encontrado."
         )
 
     if not tomador:
-
         raise ValueError(
             "Razão Social não encontrada."
         )
 
     if not valor:
-
         raise ValueError(
             "Valor Total dos Serviços não encontrado."
         )
 
-    # --------------------------------------------------------
-    # OBTÉM OS VALORES
-    # --------------------------------------------------------
-
     numero_nota = numero.group(1).strip()
-
     razao_social = tomador.group(1).strip()
-
     valor_total = valor.group(1).strip()
 
-    return (
-        numero_nota,
-        razao_social,
-        valor_total
-    )
+    razao_social = razao_social.splitlines()[0].strip()
+
+    return numero_nota, razao_social, valor_total
 
 
 # ============================================================
@@ -524,36 +281,19 @@ def extrair_dados(caminho_pdf):
 # ============================================================
 
 def nome_seguro(nome):
-
-    # Caracteres que o Windows não permite em nomes
     caracteres_invalidos = r'[<>:"/\\|?*]'
 
-    nome = re.sub(
-        caracteres_invalidos,
-        "-",
-        nome
-    )
+    nome = re.sub(caracteres_invalidos, "-", nome)
+    nome = re.sub(r"\s+", " ", nome)
 
-    # Remove espaços duplicados
-    nome = re.sub(
-        r"\s+",
-        " ",
-        nome
-    )
-
-    return nome.strip()
+    return nome.strip().rstrip(".")
 
 
 # ============================================================
 # CRIAR IDENTIFICADOR DA NOTA
 # ============================================================
 
-def criar_chave_nota(
-    numero,
-    razao_social,
-    valor
-):
-
+def criar_chave_nota(numero, razao_social, valor):
     return (
         numero.strip().upper(),
         razao_social.strip().upper(),
@@ -565,49 +305,17 @@ def criar_chave_nota(
 # VERIFICAR SE A NOTA JÁ EXISTE NA PASTA
 # ============================================================
 
-def nota_ja_existe_na_pasta(
-    numero,
-    razao_social,
-    valor
-):
-
-    # Monta a base do nome que o programa criaria
-    nome_base = (
-        f"{numero}_ "
-        f"{razao_social}_ "
-        f"{valor}"
-    )
-
+def nota_ja_existe_na_pasta(numero, razao_social, valor):
     nome_base = nome_seguro(
-        nome_base
+        f"{numero} {razao_social} {valor}"
     )
 
-    pasta = Path(
-        pasta_destino
-    )
+    pasta = Path(pasta_destino)
 
-    # --------------------------------------------------------
-    # VERIFICA O NOME ORIGINAL
-    # --------------------------------------------------------
-
-    arquivo_original = (
-        pasta / f"{nome_base}.pdf"
-    )
+    arquivo_original = pasta / f"{nome_base}.pdf"
 
     if arquivo_original.exists():
-
         return True
-
-    # --------------------------------------------------------
-    # VERIFICA ARQUIVOS NUMERADOS
-    #
-    # Exemplo:
-    #
-    # nota.pdf
-    # nota (2).pdf
-    # nota (3).pdf
-    #
-    # --------------------------------------------------------
 
     padrao = re.compile(
         rf"^{re.escape(nome_base)} \(\d+\)\.pdf$",
@@ -615,15 +323,7 @@ def nota_ja_existe_na_pasta(
     )
 
     for arquivo in pasta.iterdir():
-
-        if not arquivo.is_file():
-
-            continue
-
-        if padrao.match(
-            arquivo.name
-        ):
-
+        if arquivo.is_file() and padrao.match(arquivo.name):
             return True
 
     return False
@@ -634,111 +334,55 @@ def nota_ja_existe_na_pasta(
 # ============================================================
 
 def processar_pdfs():
-
-    # --------------------------------------------------------
-    # VERIFICA PDFs
-    # --------------------------------------------------------
-
     if not arquivos_selecionados:
-
         janela.lblInstrucao.setText(
             "Selecione pelo menos um PDF antes de processar."
         )
-
         return
 
-    # --------------------------------------------------------
-    # VERIFICA PASTA
-    # --------------------------------------------------------
-
     if not pasta_destino:
-
         janela.lblInstrucao.setText(
             "Escolha uma pasta de destino antes de processar."
         )
-
         return
 
-    # --------------------------------------------------------
-    # COMEÇA PROCESSAMENTO
-    # --------------------------------------------------------
+    pasta = Path(pasta_destino)
 
-    total = len(
-        arquivos_selecionados
-    )
+    if not pasta.is_dir():
+        janela.lblInstrucao.setText(
+            "A pasta de destino não existe ou não está acessível."
+        )
+        return
+
+    total = len(arquivos_selecionados)
 
     janela.lblInstrucao.setText(
         f"Processando {total} PDF(s)..."
     )
 
-    print()
-
-    print("=" * 60)
+    print("\n" + "=" * 60)
     print("INICIANDO PROCESSAMENTO")
     print("=" * 60)
-
-    print(
-        f"Pasta destino: {pasta_destino}"
-    )
-
-    print()
+    print(f"Pasta destino: {pasta_destino}\n")
 
     processados = 0
     repetidos = 0
     erros = 0
 
-    # Guarda os itens que precisam ficar vermelhos
     itens_repetidos = []
-
-    # Guarda as notas processadas nesta seleção.
-    #
-    # Isso impede que dois PDFs iguais sejam processados
-    # na mesma operação.
     chaves_desta_execucao = set()
 
-    # --------------------------------------------------------
-    # PROCESSAR CADA PDF
-    # --------------------------------------------------------
+    for indice, caminho_pdf in enumerate(arquivos_selecionados):
+        caminho_pdf = Path(caminho_pdf)
 
-    for indice, caminho_pdf in enumerate(
-        arquivos_selecionados
-    ):
-
-        caminho_pdf = Path(
-            caminho_pdf
-        )
-
-        print(
-            f"Processando: {caminho_pdf.name}"
-        )
+        print(f"Processando: {caminho_pdf.name}")
 
         try:
+            numero, razao_social, valor = extrair_dados(caminho_pdf)
 
-            # ------------------------------------------------
-            # EXTRAIR DADOS
-            # ------------------------------------------------
-
-            numero, razao_social, valor = (
-                extrair_dados(
-                    caminho_pdf
-                )
-            )
-
-            print(
-                f"  Número: {numero}"
-            )
-
-            print(
-                f"  Razão Social: {razao_social}"
-            )
-
-            print(
-                f"  Valor: {valor}"
-            )
-
-            # ------------------------------------------------
-            # CRIAR IDENTIFICADOR DA NOTA
-            # ------------------------------------------------
+            print(f"  Número: {numero}")
+            print(f"  Razão Social: {razao_social}")
+            print(f"  Valor: {valor}")
 
             chave_nota = criar_chave_nota(
                 numero,
@@ -746,237 +390,110 @@ def processar_pdfs():
                 valor
             )
 
-            # ------------------------------------------------
-            # VERIFICAR DUPLICIDADE NA MESMA SELEÇÃO
-            # ------------------------------------------------
-
             if chave_nota in chaves_desta_execucao:
-
-                print(
-                    "  REPETIDO → Nota duplicada nesta seleção."
-                )
-
+                print("  REPETIDO: nota duplicada nesta seleção.")
                 repetidos += 1
-
-                item = janela.lstArquivos.item(
-                    indice
-                )
+                item = janela.lstArquivos.item(indice)
 
                 if item is not None:
-
-                    itens_repetidos.append(
-                        item
-                    )
+                    itens_repetidos.append(item)
 
                 continue
-
-            # ------------------------------------------------
-            # VERIFICAR SE O ARQUIVO JÁ EXISTE NA PASTA
-            # ------------------------------------------------
 
             if nota_ja_existe_na_pasta(
                 numero,
                 razao_social,
                 valor
             ):
-
-                print(
-                    "  REPETIDO → Arquivo já existe na pasta."
-                )
-
+                print("  REPETIDO: arquivo já existe na pasta.")
                 repetidos += 1
-
-                item = janela.lstArquivos.item(
-                    indice
-                )
+                item = janela.lstArquivos.item(indice)
 
                 if item is not None:
-
-                    itens_repetidos.append(
-                        item
-                    )
+                    itens_repetidos.append(item)
 
                 continue
 
-            # ------------------------------------------------
-            # PRIMEIRA OCORRÊNCIA
-            # ------------------------------------------------
-
-            chaves_desta_execucao.add(
-                chave_nota
-            )
-
-            # ------------------------------------------------
-            # MONTAR NOVO NOME
-            # ------------------------------------------------
-
-            novo_nome = (
-                f"{numero}_ "
-                f"{razao_social}_ "
-                f"{valor}.pdf"
-            )
-
-            # ------------------------------------------------
-            # LIMPAR CARACTERES INVÁLIDOS
-            # ------------------------------------------------
+            chaves_desta_execucao.add(chave_nota)
 
             novo_nome = nome_seguro(
-                novo_nome
+                f"{numero} {razao_social} {valor}.pdf"
             )
 
-            # ------------------------------------------------
-            # CAMINHO FINAL
-            # ------------------------------------------------
-
-            caminho_novo = (
-                Path(pasta_destino)
-                / novo_nome
-            )
-
-            # ------------------------------------------------
-            # EVITAR SOBRESCREVER
-            # ------------------------------------------------
-
+            caminho_novo = pasta / novo_nome
             contador = 2
-
             nome_base = caminho_novo.stem
 
             while caminho_novo.exists():
-
-                caminho_novo = (
-                    Path(pasta_destino)
-                    / f"{nome_base} ({contador}).pdf"
-                )
-
+                caminho_novo = pasta / f"{nome_base} ({contador}).pdf"
                 contador += 1
 
-            # ------------------------------------------------
-            # COPIAR PDF
-            # ------------------------------------------------
+            shutil.copy2(caminho_pdf, caminho_novo)
 
-            shutil.copy2(
-                caminho_pdf,
-                caminho_novo
-            )
-
-            print(
-                f"  OK → {caminho_novo.name}"
-            )
-
-            print()
-
+            print(f"  OK: {caminho_novo.name}\n")
             processados += 1
 
         except Exception as erro:
-
-            print(
-                f"  ERRO → {erro}"
-            )
-
-            print()
-
+            print(f"  ERRO: {erro}\n")
             erros += 1
 
-    # ========================================================
-    # MARCAR PDFs REPETIDOS EM VERMELHO
-    # ========================================================
-
+    # Destaca os PDFs repetidos na lista.
     for item in itens_repetidos:
+        item.setForeground(QColor("#D32F2F"))
+        item.setBackground(QColor("#FFE5E5"))
 
-        if item is not None:
-
-            item.setForeground(
-                QColor("#D32F2F")
-            )
-
-            item.setBackground(
-                QColor("#FFE5E5")
-            )
-
-    # ========================================================
-    # MENSAGEM FINAL
-    # ========================================================
-
-    if repetidos > 0 and erros > 0:
-
-        mensagem = (
-            f"{processados} PDF(s) processado(s) com sucesso.\n"
-            f"{repetidos} PDF(s) não foi/foram adicionado(s) "
-            f"porque o arquivo já existe na pasta.\n"
-            f"{erros} PDF(s) apresentou/apresentaram erro."
-        )
-
-    elif repetidos > 0:
-
-        mensagem = (
-            f"{processados} PDF(s) processado(s) com sucesso.\n"
-            f"{repetidos} PDF(s) não foi/foram adicionado(s) "
-            f"porque o arquivo já existe na pasta."
-        )
-
-    elif erros > 0:
-
-        mensagem = (
-            f"{processados} PDF(s) processado(s) com sucesso.\n"
-            f"{erros} PDF(s) apresentou/apresentaram erro."
-        )
-
-    else:
-
-        mensagem = (
-            f"{processados} PDF(s) processado(s) com sucesso."
-        )
-
-    janela.lblInstrucao.setText(
-        mensagem
+    # Mensagem final.
+    mensagem = (
+        f"{processados} PDF(s) processado(s) com sucesso."
     )
 
-    # ========================================================
-    # LIMPAR LISTA DEPOIS DE 2 SEGUNDOS
-    # ========================================================
+    if repetidos:
+        mensagem += (
+            f"\n{repetidos} PDF(s) repetido(s) não foram copiados."
+        )
 
+    if erros:
+        mensagem += f"\n{erros} PDF(s) apresentaram erro."
+
+    janela.lblInstrucao.setText(mensagem)
+
+    # Limpa a lista após 5 segundos.
     def limpar_lista_depois():
-
-        global arquivos_selecionados
-
         arquivos_selecionados.clear()
-
         janela.lstArquivos.clear()
+        atualizar_contador()
 
-        janela.btnLimpar.setText(
-            "Limpar tudo"
-        )
-
-        janela.lblInstrucao.setText(
-            "Nenhum PDF na lista."
-        )
-
-    QTimer.singleShot(
-        5000,
-        limpar_lista_depois
-    )
-
-    # ========================================================
-    # RESULTADO NO TERMINAL
-    # ========================================================
+    QTimer.singleShot(5000, limpar_lista_depois)
 
     print("=" * 60)
     print("PROCESSAMENTO FINALIZADO")
     print("=" * 60)
+    print(f"Processados: {processados}")
+    print(f"Repetidos: {repetidos}")
+    print(f"Erros: {erros}\n")
 
-    print(
-        f"Processados: {processados}"
-    )
 
-    print(
-        f"Repetidos: {repetidos}"
-    )
+# ============================================================
+# CONFIGURAR A LISTA
+# ============================================================
 
-    print(
-        f"Erros: {erros}"
-    )
+janela.lstArquivos.setSelectionMode(
+    janela.lstArquivos.SelectionMode.ExtendedSelection
+)
 
-    print()
+janela.lstArquivos.itemSelectionChanged.connect(
+    atualizar_contador
+)
+
+
+# ============================================================
+# CONECTAR OS BOTÕES
+# ============================================================
+
+janela.btnSelecionar.clicked.connect(selecionar_pdfs)
+janela.btnLimpar.clicked.connect(limpar_selecao)
+janela.btnEscolherPasta.clicked.connect(escolher_pasta)
+janela.btnProcessar.clicked.connect(processar_pdfs)
 
 
 # ============================================================
@@ -984,81 +501,12 @@ def processar_pdfs():
 # ============================================================
 
 filtro_clique = FiltroClique()
-
-app.installEventFilter(
-    filtro_clique
-)
+app.installEventFilter(filtro_clique)
 
 
 # ============================================================
-# CONFIGURAÇÃO DA LISTA
-# ============================================================
-
-# Permite selecionar vários PDFs usando:
-#
-# Ctrl + clique
-# Shift + clique
-#
-# Também permite deselecionar individualmente.
-
-janela.lstArquivos.setSelectionMode(
-    janela.lstArquivos.SelectionMode.ExtendedSelection
-)
-
-
-# ============================================================
-# CONECTAR EVENTOS
-# ============================================================
-
-# Atualiza contador quando a seleção muda
-
-janela.lstArquivos.itemSelectionChanged.connect(
-    atualizar_contador
-)
-
-
-# ------------------------------------------------------------
-# Botão Selecionar PDFs
-# ------------------------------------------------------------
-
-janela.btnSelecionar.clicked.connect(
-    selecionar_pdfs
-)
-
-
-# ------------------------------------------------------------
-# Botão Limpar
-# ------------------------------------------------------------
-
-janela.btnLimpar.clicked.connect(
-    limpar_selecao
-)
-
-
-# ------------------------------------------------------------
-# Botão Escolher Pasta
-# ------------------------------------------------------------
-
-janela.btnEscolherPasta.clicked.connect(
-    escolher_pasta
-)
-
-
-# ------------------------------------------------------------
-# Botão Processar
-# ------------------------------------------------------------
-
-janela.btnProcessar.clicked.connect(
-    processar_pdfs
-)
-
-
-# ============================================================
-# INICIAR JANELA
+# INICIAR A JANELA
 # ============================================================
 
 janela.show()
-
-sys.exit(
-    app.exec()
-)
+sys.exit(app.exec())
