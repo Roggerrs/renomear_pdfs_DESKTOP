@@ -1,12 +1,21 @@
 # -*- mode: python ; coding: utf-8 -*-
+from PyInstaller.utils.hooks import collect_data_files
+from PyInstaller.utils.hooks import collect_all
+
+datas = [('main_window.ui', '.'), ('veraz.ico', '.')]
+binaries = []
+hiddenimports = []
+datas += collect_data_files('pymupdf.layout')
+tmp_ret = collect_all('pymupdf')
+datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
 
 
 a = Analysis(
     ['desktop.py'],
     pathex=[],
-    binaries=[],
-    datas=[('main_window.ui', '.'), ('../veraz.ico', '.')],
-    hiddenimports=[],
+    binaries=binaries,
+    datas=datas,
+    hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
@@ -32,7 +41,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=['../veraz.ico'],
+    icon=['veraz.ico'],
 )
 coll = COLLECT(
     exe,

@@ -240,7 +240,7 @@ QLabel#lblVeraz {
      </font>
     </property>
     <property name="text">
-     <string>Versão Desktop 1.0.0</string>
+     <string>Versão Desktop 1.0.1</string>
     </property>
    </widget>
    <widget class="QLabel" name="label">
@@ -259,7 +259,7 @@ QLabel#lblVeraz {
     </property>
     <property name="text">
      <string>              Veraz • Renomeador de Notas Fiscais
-                         Desktop v1.0.0
+                         Desktop v1.0.1
 
                   Desenvolvedor: Roger De Paula
                   Idealização: Romeu Azambuja

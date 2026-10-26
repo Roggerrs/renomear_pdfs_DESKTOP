@@ -222,6 +222,7 @@ def escolher_pasta():
 # EXTRAIR DADOS DO PDF
 # ============================================================
 
+
 def extrair_dados(caminho_pdf):
     documento = pymupdf.open(str(caminho_pdf))
 
@@ -233,38 +234,96 @@ def extrair_dados(caminho_pdf):
     finally:
         documento.close()
 
+    # MODELO ANTIGO: número da nota
     numero = re.search(
         r"Número da Nota Fiscal\s*:?\s*(\d+)",
         texto,
         re.IGNORECASE
     )
 
+    # MODELO NOVO: número da NFS-e
+    if not numero:
+        numero = re.search(
+            r"NÚMERO DA NFS-E\s*:?\s*(\d+)",
+            texto,
+            re.IGNORECASE
+        )
+
+    # MODELO ANTIGO: razão social do tomador
     tomador = re.search(
         r"Razão Social\s*\*?\s*:\s*(.+)",
         texto,
         re.IGNORECASE
     )
 
+    # MODELO NOVO: nome empresarial do tomador
+    if not tomador:
+        inicio = re.search(
+            r"TOMADOR\s*/\s*ADQUIRENTE",
+            texto,
+            re.IGNORECASE
+        )
+
+        if inicio:
+            secao_tomador = texto[inicio.end():]
+
+            # Limita a busca à seção do tomador.
+            fim = re.search(
+                r"SERVIÇO PRESTADO",
+                secao_tomador,
+                re.IGNORECASE
+            )
+
+            if fim:
+                secao_tomador = secao_tomador[:fim.start()]
+
+            linhas = secao_tomador.splitlines()
+
+            for indice, linha in enumerate(linhas):
+                if re.search(
+                    r"NOME\s*/\s*NOME EMPRESARIAL",
+                    linha,
+                    re.IGNORECASE
+                ):
+                    for proxima_linha in linhas[indice + 1:]:
+                        nome = proxima_linha.strip()
+
+                        if nome:
+                            tomador = re.match(r"(.+)", nome)
+                            break
+
+                    break
+
+    # MODELO ANTIGO: valor total dos serviços
     valor = re.search(
-        r"Vl\.\s*Total dos Serviços.*?"
+        r"Vl\.?\s*Total dos Serviços.*?"
         r"(R\$\s*[\d.]+,\d{2})",
         texto,
         re.IGNORECASE | re.DOTALL
     )
 
+    # MODELO NOVO: valor da operação/serviço
+    if not valor:
+        valor = re.search(
+            r"VALOR DA OPERAÇÃO\s*/\s*SERVIÇO.*?"
+            r"(R\$\s*[\d.]+,\d{2})",
+            texto,
+            re.IGNORECASE | re.DOTALL
+        )
+
     if not numero:
         raise ValueError(
-            "Número da Nota Fiscal não encontrado."
+            "Número da nota fiscal não encontrado."
         )
 
     if not tomador:
         raise ValueError(
-            "Razão Social não encontrada."
+            "Nome do tomador não encontrado."
         )
 
     if not valor:
         raise ValueError(
-            "Valor Total dos Serviços não encontrado."
+            "Valor da nota fiscal não encontrado."
         )
 
     numero_nota = numero.group(1).strip()
@@ -274,6 +333,7 @@ def extrair_dados(caminho_pdf):
     razao_social = razao_social.splitlines()[0].strip()
 
     return numero_nota, razao_social, valor_total
+
 
 
 # ============================================================
@@ -307,7 +367,7 @@ def criar_chave_nota(numero, razao_social, valor):
 
 def nota_ja_existe_na_pasta(numero, razao_social, valor):
     nome_base = nome_seguro(
-        f"{numero} {razao_social} {valor}"
+        f"{numero}_{razao_social}_{valor}"
     )
 
     pasta = Path(pasta_destino)
@@ -417,7 +477,7 @@ def processar_pdfs():
             chaves_desta_execucao.add(chave_nota)
 
             novo_nome = nome_seguro(
-                f"{numero} {razao_social} {valor}.pdf"
+                f"{numero}_{razao_social}_{valor}.pdf"
             )
 
             caminho_novo = pasta / novo_nome

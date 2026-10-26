@@ -3,7 +3,7 @@
 ; Non-commercial use only.
 
 #define MyAppName "Renomeador de Notas Fiscais"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.0.1"
 #define MyAppPublisher "Veraz Consultoria e Corretagem de Seguros"
 #define MyAppExeName "Renomeador de Notas Fiscais.exe"
 #define DoubleAmp(Value) StringChange(Value, "&", "&&")
