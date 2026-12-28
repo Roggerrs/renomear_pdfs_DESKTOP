@@ -166,4 +166,5 @@ Projeto desenvolvido para fins de demonstração de conhecimentos em programaç�
 
 ## 🖥️ Interface do Sistema
 
-![Renomeador de Notas Fiscais](img_DesktopNotaFiscal.png)
+<img width="1317" height="1226" alt="img_DesktopNotaFiscal" src="https://github.com/user-attachments/assets/9278601b-f34b-4026-8644-a37e734dffd2" />
+
