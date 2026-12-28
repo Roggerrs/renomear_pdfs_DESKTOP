@@ -159,10 +159,11 @@ Desenvolvedor em formação, com foco em desenvolvimento de software, automaçã
 
 GitHub: [@Roggerrs](https://github.com/Roggerrs)  
 
-## 🖥️ Interface do Sistema
-
-![Renomeador de Notas Fiscais](imagens/screenshot.png)
 
 ---
 
 Projeto desenvolvido para fins de demonstração de conhecimentos em programação Python e automação de processos.
+
+## 🖥️ Interface do Sistema
+
+![Renomeador de Notas Fiscais](imagens/screenshot.png)
